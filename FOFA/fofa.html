@@ -460,7 +460,9 @@ function createGame() {
 function copyCode() {
   const code = document.getElementById('readyCode').textContent.trim();
   if (!code) return;
-  const msg = `FOFA invite code: ${code}\nJoin the game!`;
+  const base = 'https://mentalllygone.github.io/Grok/FOFA/fofa.html';
+  const link = base + '?code=' + encodeURIComponent(code);
+  const msg = `FOFA invite code: ${code}\nJoin the game!\n${link}`;
   if (navigator.clipboard && window.isSecureContext) {
     navigator.clipboard.writeText(msg).then(() => {
       toast('Invite message copied!');
@@ -519,7 +521,8 @@ function finishSetup() {
 function hostJoinAsPlayer() {
   const code = document.getElementById('readyCode').textContent.trim();
   if (code) {
-    const msg = `FOFA invite code: ${code}\nJoin the game!`;
+    const link = 'https://mentalllygone.github.io/Grok/FOFA/fofa.html';
+    const msg = `FOFA invite code: ${code}\nJoin the game!\n${link}`;
     if (navigator.clipboard && window.isSecureContext) {
       navigator.clipboard.writeText(msg).catch(() => {});
     }
@@ -548,7 +551,8 @@ function joinGame() {
   let player = gameState.players.find(p => p.name === name);
   if (!player) {
     const id = 'p' + Date.now();
-    player = { id, name, isHost: gameState.players.length === 0 };
+    // Never become host just by joining — host is only set when creating the game
+    player = { id, name, isHost: false };
     gameState.players.push(player);
   }
   gameState.currentPlayerId = player.id;
@@ -1446,6 +1450,14 @@ function showLeaderboard() {
 
 window.addEventListener('load', function() {
   loadState();
+  // Pre-fill invite code from link (e.g. ?code=ABC12)
+  const params = new URLSearchParams(window.location.search);
+  const codeFromUrl = params.get('code');
+  if (codeFromUrl) {
+    const joinField = document.getElementById('joinCode');
+    if (joinField) joinField.value = codeFromUrl.toUpperCase();
+    toast('Invite code filled in — enter your name and tap Join Game');
+  }
   const helpBtn = document.getElementById('helpBtn');
   if (helpBtn && document.getElementById('welcome')?.classList.contains('active')) {
     helpBtn.style.display = 'block';
