@@ -1,4 +1,25 @@
-<!DOCTYPE html>
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getDatabase, ref, set, get, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDCQIHKnrpdhFWGfTK2IpbAyw8sdPb8-nM",
+    authDomain: "fofa-first-one-find-a.firebaseapp.com",
+    projectId: "fofa-first-one-find-a",
+    storageBucket: "fofa-first-one-find-a.firebasestorage.app",
+    messagingSenderId: "216522126102",
+    appId: "1:216522126102:web:3374a977a2606da6add637",
+    databaseURL: "https://fofa-first-one-find-a-default-rtdb.firebaseio.com"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+  window.fofaDb = db;
+  window.fofaRef = ref;
+  window.fofaSet = set;
+  window.fofaGet = get;
+  window.fofaOnValue = onValue;
+</script>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -185,6 +206,7 @@
     <p style="text-align:center; margin-top:16px;">
       <button class="btn-secondary btn-small" onclick="showLeaderboard()">Leaderboard</button>
       <button class="btn-secondary btn-small" onclick="showPastItems()">Past Items</button>
+      <button class="btn-secondary btn-small" style="background:#7f1d1d; color:white;" onclick="clearAllGames()">Clear All Games</button>
     </p>
   </div>
 
@@ -316,6 +338,7 @@
       <button class="btn-secondary btn-small" id="tabHost" onclick="showGameTab('host')">Host</button>
       <button class="btn-secondary btn-small" onclick="showGameTab('leaderboard')">Leaderboard</button>
       <button class="btn-secondary btn-small" onclick="goToStart()">Main Menu</button>
+      <button class="btn-secondary btn-small" style="background:#7f1d1d; color:white;" onclick="deleteCurrentGame()">Delete This Game</button>
     </div>
 
     <div id="hostDash" class="card hidden" style="background:#1e3a5f; border:1px solid #3b82f6;">
@@ -325,6 +348,7 @@
       <p class="small">Host only</p>
       <button class="btn btn-secondary" style="margin-top:8px;" onclick="showLobby()">Edit submissions</button>
       <button class="btn btn-warn" style="margin-top:8px;" onclick="hostEndGame()">End game & declare winner</button>
+      <button class="btn btn-danger" style="margin-top:8px;" onclick="deleteCurrentGame()">Delete this game (host only)</button>
       <div id="hostItemControls" style="margin-top:12px;"></div>
     </div>
 
@@ -1247,13 +1271,29 @@ function loadState() {
     if (g) games = JSON.parse(g);
     currentGameCode = localStorage.getItem('fofaCurrent') || null;
     myPlayerName = localStorage.getItem('fofaName') || '';
-    if (currentGameCode && games[currentGameCode]) {
-      gameState = games[currentGameCode];
-      if (gameState.status === 'active' || gameState.status === 'ended') showGame();
-      else if (gameState.code) showLobby();
-    }
-    renderGameTabs();
   } catch (e) {}
+
+  // Real-time sync from Firebase
+  if (window.fofaDb) {
+    window.fofaOnValue(window.fofaRef(window.fofaDb, 'games'), (snap) => {
+      const remote = snap.val();
+      if (remote) {
+        games = { ...games, ...remote };
+        if (currentGameCode && games[currentGameCode]) {
+          gameState = games[currentGameCode];
+          if (document.querySelector('.screen.active')?.id === 'playerDash') showLobby();
+          else if (document.querySelector('.screen.active')?.id === 'game') showGame();
+        }
+      }
+    });
+  }
+
+  if (currentGameCode && games[currentGameCode]) {
+    gameState = games[currentGameCode];
+    if (gameState.status === 'active' || gameState.status === 'ended') showGame();
+    else if (gameState.code) showLobby();
+  }
+  renderGameTabs();
 }
 
 function renderGameTabs() {
@@ -1400,6 +1440,40 @@ function showGameTab(which) {
   // Highlight active tab
   document.getElementById('tabChecklist')?.classList.toggle('btn', which === 'checklist' || !which);
   document.getElementById('tabHost')?.classList.toggle('btn', which === 'host');
+}
+
+function deleteCurrentGame() {
+  if (!currentGameCode) return;
+  const me = gameState.players?.find(p => p.id === gameState.currentPlayerId);
+  if (!me?.isHost) return alert('Only the host can delete a game');
+  if (!confirm('Delete this game and all its items, finds, and photos for everyone? This cannot be undone.')) return;
+  delete games[currentGameCode];
+  if (window.fofaDb) {
+    window.fofaSet(window.fofaRef(window.fofaDb, 'games/' + currentGameCode), null);
+  }
+  currentGameCode = null;
+  gameState = {};
+  saveState();
+  showScreen('welcome');
+  toast('Game deleted');
+  renderGameTabs();
+}
+
+function clearAllGames() {
+  if (!confirm('Delete ALL games on this device and in the shared database?')) return;
+  games = {};
+  currentGameCode = null;
+  gameState = {};
+  if (window.fofaDb) {
+    window.fofaSet(window.fofaRef(window.fofaDb, 'games'), null);
+  }
+  try {
+    localStorage.removeItem('fofaGames');
+    localStorage.removeItem('fofaCurrent');
+  } catch(e) {}
+  showScreen('welcome');
+  toast('All games cleared');
+  renderGameTabs();
 }
 
 function goToStart() {
