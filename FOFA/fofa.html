@@ -1,25 +1,3 @@
-<script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getDatabase, ref, set, get, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
-
-  const firebaseConfig = {
-    apiKey: "AIzaSyDCQIHKnrpdhFWGfTK2IpbAyw8sdPb8-nM",
-    authDomain: "fofa-first-one-find-a.firebaseapp.com",
-    projectId: "fofa-first-one-find-a",
-    storageBucket: "fofa-first-one-find-a.firebasestorage.app",
-    messagingSenderId: "216522126102",
-    appId: "1:216522126102:web:3374a977a2606da6add637",
-    databaseURL: "https://fofa-first-one-find-a-default-rtdb.firebaseio.com"
-  };
-
-  const app = initializeApp(firebaseConfig);
-  const db = getDatabase(app);
-  window.fofaDb = db;
-  window.fofaRef = ref;
-  window.fofaSet = set;
-  window.fofaGet = get;
-  window.fofaOnValue = onValue;
-</script>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -347,6 +325,7 @@
       </div>
       <p class="small">Host only</p>
       <button class="btn btn-secondary" style="margin-top:8px;" onclick="showLobby()">Edit submissions</button>
+      <button class="btn" style="margin-top:8px;" onclick="copyInviteFromHost()">Copy Invite Link</button>
       <button class="btn btn-warn" style="margin-top:8px;" onclick="hostEndGame()">End game & declare winner</button>
       <button class="btn btn-danger" style="margin-top:8px;" onclick="deleteCurrentGame()">Delete this game (host only)</button>
       <div id="hostItemControls" style="margin-top:12px;"></div>
@@ -390,7 +369,8 @@ const firebaseConfig = {
   projectId: "fofa-first-one-find-a",
   storageBucket: "fofa-first-one-find-a.firebasestorage.app",
   messagingSenderId: "216522126102",
-  appId: "1:216522126102:web:3374a977a2606da6add637"
+  appId: "1:216522126102:web:3374a977a2606da6add637",
+  databaseURL: "https://fofa-first-one-find-a-default-rtdb.firebaseio.com"
 };
 
 const app = initializeApp(firebaseConfig);
@@ -557,25 +537,54 @@ function hostJoinAsPlayer() {
   toast('Code copied — enter your name and tap Join Game');
 }
 
+function copyInviteFromHost() {
+  if (!gameState.code) return toast('No game code');
+  const base = 'https://mentalllygone.github.io/Grok/FOFA/fofa.html';
+  const link = base + '?code=' + encodeURIComponent(gameState.code);
+  const msg = `FOFA invite code: ${gameState.code}\nJoin the game!\n${link}`;
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(msg).then(() => toast('Invite copied!')).catch(() => fallbackCopy(msg));
+  } else {
+    fallbackCopy(msg);
+  }
+}
+
 function joinGame() {
   const name = document.getElementById('playerName').value.trim();
   const code = document.getElementById('joinCode').value.trim().toUpperCase();
   if (!name || !code) return alert('Name and code required');
   myPlayerName = name;
   requestNotif();
-  if (!games[code]) {
-    games[code] = {
-      code, players: [], items: [], findings: {}, entriesRequired: 1,
-      photoMode: 'optional', status: 'lobby', vetoesUsed: {}, reactions: {},
-      history: [], pastItems: []
-    };
+
+  // Retry until Firebase is ready (module loads async)
+  let tries = 0;
+  function tryJoin() {
+    tries++;
+    if (window.fofaDb && window.fofaOnValue) {
+      window.fofaOnValue(window.fofaRef(window.fofaDb, 'games/' + code), (snap) => {
+        const remote = snap.val();
+        if (remote) {
+          games[code] = remote;
+          finishJoin(name, code);
+        } else {
+          toast('Game not found. Check the code or ask the host to create it first.');
+        }
+      }, { onlyOnce: true });
+    } else if (tries < 10) {
+      setTimeout(tryJoin, 300);
+    } else {
+      toast('Database not ready. Refresh the page and try again.');
+    }
   }
+  tryJoin();
+}
+
+function finishJoin(name, code) {
   gameState = games[code];
   currentGameCode = code;
   let player = gameState.players.find(p => p.name === name);
   if (!player) {
     const id = 'p' + Date.now();
-    // Never become host just by joining — host is only set when creating the game
     player = { id, name, isHost: false };
     gameState.players.push(player);
   }
@@ -1037,7 +1046,13 @@ function attachPhotoToFind(itemId, findId, photoData, originalData) {
   find.photo = photoData;
   find.originalPhoto = originalData || photoData;
   saveState();
-  renderChecklist();
+  // Update just the thumbnail instead of full re-render when possible
+  const thumb = document.querySelector(`img[data-find="${findId}"]`);
+  if (thumb) {
+    thumb.src = photoData;
+  } else {
+    renderChecklist();
+  }
   toast('Photo added');
 }
 
