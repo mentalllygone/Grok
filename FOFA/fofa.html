@@ -360,7 +360,7 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import { getDatabase, ref, set, onValue, push } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+import { getDatabase, ref, set, onValue, get, push } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 import { getStorage, ref as storageRef, uploadString, getDownloadURL } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js";
 
 const firebaseConfig = {
@@ -381,6 +381,7 @@ window.fofaStorage = storage;
 window.fofaRef = ref;
 window.fofaSet = set;
 window.fofaOnValue = onValue;
+window.fofaGet = get;
 </script>
 <script>
 let games = {}; // code -> gameState
@@ -556,12 +557,11 @@ function joinGame() {
   myPlayerName = name;
   requestNotif();
 
-  // Retry until Firebase is ready (module loads async)
   let tries = 0;
   function tryJoin() {
     tries++;
-    if (window.fofaDb && window.fofaOnValue) {
-      window.fofaOnValue(window.fofaRef(window.fofaDb, 'games/' + code), (snap) => {
+    if (window.fofaDb && window.fofaGet) {
+      window.fofaGet(window.fofaRef(window.fofaDb, 'games/' + code)).then(snap => {
         const remote = snap.val();
         if (remote) {
           games[code] = remote;
@@ -569,9 +569,12 @@ function joinGame() {
         } else {
           toast('Game not found. Check the code or ask the host to create it first.');
         }
-      }, { onlyOnce: true });
-    } else if (tries < 10) {
-      setTimeout(tryJoin, 300);
+      }).catch(err => {
+        console.error('Join error', err);
+        toast('Could not reach the game. Refresh and try again.');
+      });
+    } else if (tries < 15) {
+      setTimeout(tryJoin, 400);
     } else {
       toast('Database not ready. Refresh the page and try again.');
     }
