@@ -255,6 +255,7 @@
       <h2 style="font-size:1.3rem;">Player Dashboard</h2>
       <span class="badge" id="dashCode"></span>
     </div>
+    <button class="btn-secondary btn-small" style="margin-bottom:8px;" onclick="showScreen('welcome')">Main Menu</button>
     <div class="card">
       <div class="header-row"><strong>Players</strong><span id="playerCount" class="small"></span></div>
       <div id="playersList"></div>
@@ -666,17 +667,21 @@ function showLobby() {
 }
 
 function submitAllItems() {
+  if (!gameState || !gameState.currentPlayerId) {
+    return alert('Not in a game yet. Go to Main Menu and join or create a game.');
+  }
   const me = gameState.players.find(p => p.id === gameState.currentPlayerId);
-  if (!me) return alert('Player not found — try rejoining');
+  if (!me) return alert('Player not found — try rejoining from the Main Menu');
   const names = document.querySelectorAll('.item-name');
   const descs = document.querySelectorAll('.item-desc');
   const qtys = document.querySelectorAll('.item-qty');
+  if (!names.length) return alert('No item forms found. Refresh and try again.');
   let added = 0;
   names.forEach((nameEl, i) => {
     const name = nameEl.value.trim();
     if (!name) return;
-    const desc = descs[i].value.trim();
-    const qty = parseInt(qtys[i].value) || 1;
+    const desc = (descs[i] && descs[i].value.trim()) || '';
+    const qty = parseInt(qtys[i] && qtys[i].value) || 1;
     gameState.items.push({
       id: 'i' + Date.now() + i,
       name, description: desc, quantity: qty,
@@ -686,7 +691,7 @@ function submitAllItems() {
     gameState.pastItems.push({ name, description: desc, quantity: qty, submittedBy: me.name, date: new Date().toISOString() });
     added++;
   });
-  if (added === 0) return alert('Fill in at least one item');
+  if (added === 0) return alert('Fill in at least one item name');
   saveState();
   showLobby();
   toast(`Added ${added} item${added > 1 ? 's' : ''}!`);
