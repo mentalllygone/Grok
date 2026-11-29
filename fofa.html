@@ -1,0 +1,1583 @@
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>FOFA — First One Find A</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --accent: #22c55e;
+    --accent-hover: #16a34a;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --border: #334155;
+    --danger: #ef4444;
+    --warn: #f59e0b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 12px;
+  }
+  .container { max-width: 480px; margin: 0 auto; }
+  .logo-text {
+    text-align: center;
+    font-size: 3rem;
+    font-weight: 900;
+    letter-spacing: -1px;
+    background: linear-gradient(135deg, #22c55e, #f59e0b);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin: 8px 0 4px;
+  }
+  .subtitle { text-align: center; color: var(--muted); font-size: 0.95rem; margin-bottom: 24px; }
+  .card {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 12px;
+    border: 1px solid var(--border);
+  }
+  .btn {
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 12px;
+    padding: 14px 20px;
+    font-size: 1rem;
+    font-weight: 600;
+    width: 100%;
+    cursor: pointer;
+  }
+  .btn:hover { background: var(--accent-hover); }
+  .btn-secondary { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .btn-small { width: auto; padding: 6px 12px; font-size: 0.85rem; margin-left: 6px; }
+  .btn-warn { background: var(--warn); }
+  .btn-danger { background: var(--danger); }
+  input, textarea, select {
+    width: 100%;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #0f172a;
+    color: var(--text);
+    font-size: 1rem;
+    margin-bottom: 10px;
+  }
+  .item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .item:last-child { border-bottom: none; }
+  .progress-bar { height: 8px; background: #334155; border-radius: 4px; overflow: hidden; margin: 4px 0 8px; }
+  .progress-fill { height: 100%; background: var(--accent); transition: width 0.3s; }
+  .player-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; }
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: #22c55e; color: white; padding: 12px 20px; border-radius: 12px; z-index: 1000; max-width: 90%; text-align: center;
+  }
+  .screen { display: none; }
+  .screen.active { display: block; }
+  .hidden { display: none !important; }
+  .badge { background: #334155; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; }
+  .badge-warn { background: var(--warn); color: #000; }
+  .badge-danger { background: var(--danger); }
+  .small { font-size: 0.8rem; color: var(--muted); }
+  .header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .remove-btn { background: transparent; border: none; color: var(--danger); cursor: pointer; font-size: 1.1rem; }
+  .qty-controls { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+  .reactions { margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .help-btn {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: white;
+    border: none;
+    font-size: 1.2rem;
+    z-index: 5;
+  }
+    font-weight: bold;
+    cursor: pointer;
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
+  .modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    padding: 16px;
+  }
+  .modal.active { display: flex; }
+  .modal-content {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 20px;
+    max-width: 400px;
+    width: 100%;
+    max-height: 80vh;
+    overflow-y: auto;
+  }
+  .modal-content h3 { margin-bottom: 12px; }
+  .modal-content p, .modal-content li { margin-bottom: 8px; font-size: 0.95rem; line-height: 1.4; }
+  .modal-content ul { padding-left: 20px; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+<button class="help-btn" id="helpBtn" onclick="openHelp()" style="display:none;">?</button>
+
+<div id="helpModal" class="modal" style="display:none;">
+  <div class="modal-content">
+    <h3>How to play FOFA</h3>
+    <p><strong>First One Find A</strong> is a family scavenger hunt.</p>
+    <ul>
+      <li>Everyone picks things for the others to find in real life.</li>
+      <li>The first person to find everything wins.</li>
+      <li>Just type your name and the invite code to join.</li>
+      <li>Tap “I found one” when you find something.</li>
+      <li>Photos are optional unless the host says they are required.</li>
+      <li>If someone thinks a find doesn’t count, they can say so and the family can vote.</li>
+    </ul>
+    <p>That’s it. Have fun!</p>
+    <hr style="border:none; border-top:1px solid #334155; margin:16px 0;">
+    <h3>🏆 Lifetime Win</h3>
+    <p><strong>Motorcycle pulling a porta potty</strong></p>
+    <p>If you ever find this in real life, take a photo and submit it. Family will check it’s real. This is a special lifetime bragging-rights win. It does not stop the regular game.</p>
+    <button class="btn btn-secondary" onclick="closeHelp(); openLegendary();" style="margin-top:8px;">Submit Lifetime Win Photo</button>
+    <button class="btn" onclick="closeHelp()" style="margin-top:12px;">Got it</button>
+  </div>
+</div>
+
+<div id="legendaryModal" class="modal" style="display:none;">
+  <div class="modal-content">
+    <h3>🏆 Lifetime Win</h3>
+    <p><strong>Motorcycle pulling a porta potty</strong></p>
+    <p>If you ever find this in real life, take a photo and submit it here. It must be a real photo (family will check).</p>
+    <p>This is a special lifetime bragging-rights win. It does not stop the regular game.</p>
+    <input type="file" id="legendaryPhoto" accept="image/*" style="margin:12px 0;">
+    <button class="btn" onclick="submitLegendary()">Submit Photo</button>
+    <button class="btn btn-secondary" onclick="closeLegendary()" style="margin-top:8px;">Close</button>
+    <div id="legendaryStatus" class="small" style="margin-top:12px;"></div>
+  </div>
+</div>
+
+<div class="container">
+  <div id="welcome" class="screen active">
+    <div class="logo-text">FOFA</div>
+    <p class="subtitle">First One Find A<br>Family scavenger hunt</p>
+    <div class="card">
+      <input id="playerName" placeholder="Your name" autocomplete="name">
+      <button class="btn" onclick="createGame()">Create New Game</button>
+      <div style="text-align:center; margin:12px 0; color:var(--muted);">or</div>
+      <input id="joinCode" placeholder="Enter game code">
+      <button class="btn btn-secondary" onclick="joinGame()">Join Game</button>
+    </div>
+    <p class="small" style="text-align:center;">Players just enter name + code</p>
+    <p style="text-align:center; margin-top:16px;">
+      <button class="btn-secondary btn-small" onclick="showLeaderboard()">Leaderboard</button>
+      <button class="btn-secondary btn-small" onclick="showPastItems()">Past Items</button>
+      <button class="btn-secondary btn-small" style="background:#7f1d1d; color:white;" onclick="clearAllGames()">Clear All Games</button>
+    </p>
+  </div>
+
+  <div id="lobby" class="screen">
+    <div class="header-row">
+      <h2 style="font-size:1.3rem;">Host Setup</h2>
+      <span class="badge" id="gameCodeDisplay"></span>
+    </div>
+    <div class="card">
+      <strong>1. How many FOFA items should each player submit?</strong>
+      <p class="small">FOFA items = the things everyone has to find in real life. Host must submit at least 1.</p>
+      <div style="position:relative;">
+        <input type="number" id="entriesRequired" min="1" max="10" value="1" style="padding-right:28px;">
+        <button type="button" onclick="document.getElementById('entriesRequired').value=''" style="position:absolute; right:8px; top:12px; background:transparent; border:none; color:var(--muted); font-size:1.1rem; cursor:pointer;">×</button>
+      </div>
+    </div>
+    <div class="card">
+      <strong>2. Time to submit entries</strong>
+      <p class="small">How long people have to pick what everyone will find. Enter a number.</p>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <div style="position:relative; flex:1;">
+          <input type="number" id="submitTimeNum" min="0" value="2" style="padding-right:28px;">
+          <button type="button" onclick="document.getElementById('submitTimeNum').value=''" style="position:absolute; right:8px; top:12px; background:transparent; border:none; color:var(--muted); font-size:1.1rem; cursor:pointer;">×</button>
+        </div>
+        <select id="submitTimeUnit" style="flex:1;">
+          <option value="days">days</option>
+          <option value="weeks">weeks</option>
+          <option value="months">months</option>
+          <option value="years">years</option>
+        </select>
+      </div>
+    </div>
+    <div class="card">
+      <strong>3. How long the game lasts</strong>
+      <p class="small">After the game starts, how long people have to find everything. Enter a number. 0 = open ended.</p>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <div style="position:relative; flex:1;">
+          <input type="number" id="gameTimeNum" min="0" value="7" style="padding-right:28px;">
+          <button type="button" onclick="document.getElementById('gameTimeNum').value=''" style="position:absolute; right:8px; top:12px; background:transparent; border:none; color:var(--muted); font-size:1.1rem; cursor:pointer;">×</button>
+        </div>
+        <select id="gameTimeUnit" style="flex:1;">
+          <option value="days">days</option>
+          <option value="weeks">weeks</option>
+          <option value="months">months</option>
+          <option value="years">years</option>
+        </select>
+      </div>
+    </div>
+    <div class="card">
+      <strong>4. Photos</strong>
+      <select id="photoMode">
+        <option value="optional">Optional (honor system OK)</option>
+        <option value="required">Required</option>
+      </select>
+    </div>
+    <button class="btn" onclick="finishSetup()">Finish Setup & Get Invite Code</button>
+    <div id="codeReady" class="card" style="margin-top:12px; opacity:0.5; pointer-events:none;">
+      <strong>Next: Join the game as a player</strong>
+      <p class="small">After you finish setup, your invite code will appear here. Tap it to copy, share it with the family, then join below to submit your FOFA items.</p>
+      <p id="readyCode" style="font-size:1.6rem; margin:12px 0; cursor:pointer;" onclick="copyCode()" title="Tap to copy full invite message"></p>
+      <button class="btn" onclick="copyCode()" style="margin-bottom:8px;">Copy Invite Message</button>
+      <button class="btn" id="joinAsPlayerBtn" onclick="hostJoinAsPlayer()" disabled>Join as Player</button>
+    </div>
+  </div>
+
+  <div id="playerDash" class="screen">
+    <div class="header-row">
+      <h2 style="font-size:1.3rem;">Player Dashboard</h2>
+      <span class="badge" id="dashCode"></span>
+    </div>
+    <button class="btn-secondary btn-small" style="margin-bottom:8px;" onclick="showScreen('welcome')">Main Menu</button>
+    <div class="card">
+      <div class="header-row"><strong>Players</strong><span id="playerCount" class="small"></span></div>
+      <div id="playersList"></div>
+    </div>
+    <div class="card" id="addItemCard">
+      <strong id="addItemTitle">Add your FOFA items</strong>
+      <p class="small" id="addItemHelp">You need to submit <span id="requiredCount">1</span> item(s). Fill them in and submit all at once.</p>
+      <div id="itemForms"></div>
+      <button class="btn" id="submitItemBtn" onclick="submitAllItems()">Submit All</button>
+    </div>
+    <div id="itemsPreview" class="card hidden">
+      <strong>Things submitted so far (visible to everyone)</strong>
+      <div id="itemsList"></div>
+    </div>
+    <button class="btn" id="startBtn" onclick="startGame()" style="margin-top:8px;">Start Game (Host only)</button>
+  </div>
+
+  <div id="pastItems" class="screen">
+    <div class="header-row" style="padding-right:50px;">
+      <h2 style="font-size:1.3rem;">Past Items</h2>
+      <button class="btn-secondary btn-small" onclick="showScreen('welcome')" style="position:relative; z-index:10;">Back</button>
+    </div>
+    <div class="card">
+      <label class="small">Submitted by</label>
+      <select id="pastUserFilter" onchange="renderPastItems()">
+        <option value="all">All</option>
+      </select>
+      <label class="small" style="margin-top:8px;">Search items</label>
+      <input id="pastSearch" placeholder="Type to search past ideas..." oninput="renderPastItems()" autocomplete="off">
+      <div id="pastSuggestions" style="background:#0f172a; border:1px solid var(--border); border-radius:8px; margin-top:-8px; max-height:150px; overflow-y:auto; display:none;"></div>
+      <div id="pastItemsList" style="margin-top:12px;"></div>
+    </div>
+  </div>
+
+  <div id="leaderboard" class="screen">
+    <div class="header-row" style="padding-right:50px;">
+      <h2 style="font-size:1.3rem;">Leaderboard</h2>
+      <button class="btn-secondary btn-small" onclick="gameState.status==='active'?showGame():showScreen('welcome')" style="position:relative; z-index:10;">Back</button>
+    </div>
+    <div class="card">
+      <div id="leaderboardList"></div>
+    </div>
+    <div class="card">
+      <strong>Recent Rounds</strong>
+      <div id="historyList" class="small"></div>
+    </div>
+  </div>
+
+  <div id="game" class="screen">
+    <div class="header-row">
+      <div>
+        <h2 style="font-size:1.2rem;">🎯 FOFA Game — Hunting Now</h2>
+        <div class="small" id="gameStatus"></div>
+      </div>
+      <button class="btn-secondary btn-small" onclick="showProgress()">Progress</button>
+    </div>
+    <div style="display:flex; gap:8px; margin:8px 0 12px; flex-wrap:wrap;">
+      <button class="btn-secondary btn-small" id="tabChecklist" onclick="showGameTab('checklist')">Checklist</button>
+      <button class="btn-secondary btn-small" id="tabHost" onclick="showGameTab('host')">Host</button>
+      <button class="btn-secondary btn-small" onclick="showGameTab('leaderboard')">Leaderboard</button>
+      <button class="btn-secondary btn-small" onclick="goToStart()">Main Menu</button>
+      <button class="btn-secondary btn-small" style="background:#7f1d1d; color:white;" onclick="deleteCurrentGame()">Delete This Game</button>
+    </div>
+
+    <div id="hostDash" class="card hidden" style="background:#1e3a5f; border:1px solid #3b82f6;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong>Host Controls</strong>
+      </div>
+      <p class="small">Host only</p>
+      <button class="btn btn-secondary" style="margin-top:8px;" onclick="showLobby()">Edit submissions</button>
+      <button class="btn" style="margin-top:8px;" onclick="copyInviteFromHost()">Copy Invite Link</button>
+      <button class="btn btn-warn" style="margin-top:8px;" onclick="hostEndGame()">End game & declare winner</button>
+      <button class="btn btn-danger" style="margin-top:8px;" onclick="deleteCurrentGame()">Delete this game (host only)</button>
+      <div id="hostItemControls" style="margin-top:12px;"></div>
+    </div>
+
+    <div id="leaderboardPanel" class="card hidden">
+      <strong>Leaderboard</strong>
+      <div id="leaderboardList"></div>
+      <strong style="display:block; margin-top:12px;">Recent Rounds</strong>
+      <div id="historyList" class="small"></div>
+    </div>
+    <div id="showHostBtn" class="hidden" style="display:none;"></div>
+
+    <div id="progressPanel" class="card hidden">
+      <strong>Everyone's Progress</strong>
+      <div id="allProgress"></div>
+    </div>
+
+    <div class="card">
+      <strong>Your checklist</strong>
+      <div id="checklist"></div>
+    </div>
+
+    <div id="winnerBanner" class="card hidden" style="background:#166534; border-color:#22c55e;">
+      <strong>🎉 We have a winner!</strong>
+      <p id="winnerText" style="margin-top:8px;"></p>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { getDatabase, ref, set, onValue, get, push } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+import { getStorage, ref as storageRef, uploadString, getDownloadURL } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDCQIHKnrpdhFWGfTK2IpbAyw8sdPb8-nM",
+  authDomain: "fofa-first-one-find-a.firebaseapp.com",
+  projectId: "fofa-first-one-find-a",
+  storageBucket: "fofa-first-one-find-a.firebasestorage.app",
+  messagingSenderId: "216522126102",
+  appId: "1:216522126102:web:3374a977a2606da6add637",
+  databaseURL: "https://fofa-first-one-find-a-default-rtdb.firebaseio.com"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+const storage = getStorage(app);
+window.fofaDb = db;
+window.fofaStorage = storage;
+window.fofaRef = ref;
+window.fofaSet = set;
+window.fofaOnValue = onValue;
+window.fofaGet = get;
+</script>
+<script>
+let games = {}; // code -> gameState
+let currentGameCode = null;
+let gameState = {
+  code: '',
+  players: [],
+  items: [],
+  findings: {},
+  entriesRequired: 1,
+  photoMode: 'optional',
+  startTime: null,
+  endTime: null,
+  status: 'lobby',
+  currentPlayerId: null,
+  hostId: null,
+  vetoesUsed: {},
+  reactions: {},
+  history: [],
+  pastItems: []
+};
+let myPlayerName = '';
+
+function generateCode() {
+  return Math.random().toString(36).substring(2, 7).toUpperCase();
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const el = document.getElementById(id);
+  if (el) el.classList.add('active');
+  else alert('Screen not found: ' + id);
+  const helpBtn = document.getElementById('helpBtn');
+  if (helpBtn) helpBtn.style.display = (id === 'welcome') ? 'block' : 'none';
+}
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.remove('hidden');
+  setTimeout(() => t.classList.add('hidden'), 3200);
+  if (Notification.permission === 'granted') new Notification('FOFA', { body: msg });
+}
+
+function requestNotif() {
+  if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+}
+
+function createGame() {
+  const name = document.getElementById('playerName').value.trim();
+  if (!name) return alert('Enter your name');
+  myPlayerName = name;
+  requestNotif();
+  gameState = {
+    code: generateCode(),
+    players: [],
+    items: [],
+    findings: {},
+    entriesRequired: 1,
+    photoMode: 'optional',
+    startTime: null,
+    endTime: null,
+    status: 'setup',
+    currentPlayerId: null,
+    hostId: 'p' + Date.now(),
+    vetoesUsed: {},
+    reactions: {},
+    history: [],
+    pastItems: []
+  };
+  gameState.currentPlayerId = gameState.hostId;
+  gameState.players = [{ id: gameState.hostId, name, isHost: true }];
+  currentGameCode = gameState.code;
+  games[currentGameCode] = gameState;
+  saveState();
+  // Force immediate write so joiners can find it
+  if (window.fofaDb && window.fofaSet) {
+    window.fofaSet(window.fofaRef(window.fofaDb, 'games/' + currentGameCode), gameState).catch(() => {});
+  }
+  showScreen('lobby');
+  document.getElementById('gameCodeDisplay').textContent = 'Code: ' + gameState.code;
+  renderGameTabs();
+}
+
+function copyCode() {
+  const code = document.getElementById('readyCode').textContent.trim();
+  if (!code) return;
+  const base = 'https://mentalllygone.github.io/Grok/FOFA/fofa.html';
+  const link = base + '?code=' + encodeURIComponent(code);
+  const msg = `FOFA invite code: ${code}\nJoin the game!\n${link}`;
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(msg).then(() => {
+      toast('Invite message copied!');
+    }).catch(() => fallbackCopy(msg));
+  } else {
+    fallbackCopy(msg);
+  }
+}
+
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  try {
+    const ok = document.execCommand('copy');
+    toast(ok ? 'Invite message copied!' : 'Long-press the code to copy');
+  } catch (e) {
+    toast('Long-press the code to copy');
+  }
+  document.body.removeChild(ta);
+}
+
+function finishSetup() {
+  gameState.entriesRequired = parseInt(document.getElementById('entriesRequired').value) || 1;
+  gameState.photoMode = document.getElementById('photoMode').value;
+  const num = parseInt(document.getElementById('submitTimeNum').value) || 0;
+  const unit = document.getElementById('submitTimeUnit').value;
+  gameState.submitTime = num + ' ' + unit;
+  // Calculate deadline
+  if (num > 0) {
+    const deadline = new Date();
+    if (unit === 'days') deadline.setDate(deadline.getDate() + num);
+    else if (unit === 'weeks') deadline.setDate(deadline.getDate() + num * 7);
+    else if (unit === 'months') deadline.setMonth(deadline.getMonth() + num);
+    else if (unit === 'years') deadline.setFullYear(deadline.getFullYear() + num);
+    gameState.submitDeadline = deadline.toISOString();
+  } else {
+    gameState.submitDeadline = null;
+  }
+  gameState.gameTime = document.getElementById('gameTimeNum').value + ' ' + document.getElementById('gameTimeUnit').value;
+  saveState();
+  const codeEl = document.getElementById('readyCode');
+  codeEl.textContent = gameState.code;
+  const ready = document.getElementById('codeReady');
+  ready.style.opacity = '1';
+  ready.style.pointerEvents = 'auto';
+  ready.style.background = '#166534';
+  document.getElementById('joinAsPlayerBtn').disabled = false;
+  toast('Setup finished! Tap the code to copy it, then join as a player.');
+}
+
+function hostJoinAsPlayer() {
+  const code = document.getElementById('readyCode').textContent.trim();
+  if (code) {
+    const link = 'https://mentalllygone.github.io/Grok/FOFA/fofa.html';
+    const msg = `FOFA invite code: ${code}\nJoin the game!\n${link}`;
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(msg).catch(() => {});
+    }
+    const joinField = document.getElementById('joinCode');
+    if (joinField) joinField.value = code;
+  }
+  showScreen('welcome');
+  toast('Code copied — enter your name and tap Join Game');
+}
+
+function copyInviteFromHost() {
+  if (!gameState.code) return toast('No game code');
+  const base = 'https://mentalllygone.github.io/Grok/FOFA/fofa.html';
+  const link = base + '?code=' + encodeURIComponent(gameState.code);
+  const msg = `FOFA invite code: ${gameState.code}\nJoin the game!\n${link}`;
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(msg).then(() => toast('Invite copied!')).catch(() => fallbackCopy(msg));
+  } else {
+    fallbackCopy(msg);
+  }
+}
+
+function joinGame() {
+  const name = document.getElementById('playerName').value.trim();
+  const code = document.getElementById('joinCode').value.trim().toUpperCase();
+  if (!name || !code) return alert('Name and code required');
+  myPlayerName = name;
+  requestNotif();
+
+  let tries = 0;
+  function tryJoin() {
+    tries++;
+    if (window.fofaDb && window.fofaOnValue) {
+      const gameRef = window.fofaRef(window.fofaDb, 'games/' + code);
+      const unsub = window.fofaOnValue(gameRef, (snap) => {
+        unsub();
+        const remote = snap.val();
+        if (remote) {
+          games[code] = remote;
+          finishJoin(name, code);
+        } else {
+          toast('Game ' + code + ' not found in database');
+        }
+      }, (err) => {
+        console.error('Join listener error', err);
+        alert('Firebase read error:\n' + (err.message || err.code || JSON.stringify(err)));
+      });
+    } else if (tries < 15) {
+      setTimeout(tryJoin, 400);
+    } else {
+      toast('Database not ready. Refresh the page and try again.');
+    }
+  }
+  tryJoin();
+}
+
+function finishJoin(name, code) {
+  gameState = games[code];
+  currentGameCode = code;
+  let player = gameState.players.find(p => p.name === name);
+  if (!player) {
+    const id = 'p' + Date.now();
+    player = { id, name, isHost: false };
+    gameState.players.push(player);
+  }
+  gameState.currentPlayerId = player.id;
+  saveState();
+  showLobby();
+  renderGameTabs();
+}
+
+function showLobby() {
+  document.getElementById('dashCode').textContent = 'Code: ' + gameState.code;
+  const pc = document.getElementById('playerCount');
+  if (pc) pc.textContent = gameState.players.length + ' players';
+  const list = document.getElementById('playersList');
+  list.innerHTML = gameState.players.map(p => {
+    const count = gameState.items.filter(i => i.submittedBy === p.name && !i.vetoed).length;
+    const vetoUsed = gameState.vetoesUsed[p.id] ? ' • veto used' : '';
+    return `<div class="player-row"><span>${p.name}${p.isHost ? ' <span class="small" style="opacity:0.6;">host</span>' : ''}</span><span class="badge">${count}/${gameState.entriesRequired}${vetoUsed}</span></div>`;
+  }).join('');
+  
+  const isHost = gameState.players.find(p => p.id === gameState.currentPlayerId)?.isHost;
+  // Only show Start Game if everyone has submitted OR submission time elapsed
+  const allSubmitted = gameState.players.every(p => {
+    const count = gameState.items.filter(i => i.submittedBy === p.name && !i.vetoed).length;
+    return count >= gameState.entriesRequired;
+  });
+  const submitTimeElapsed = gameState.submitDeadline && new Date() > new Date(gameState.submitDeadline);
+  const canStart = isHost && (allSubmitted || submitTimeElapsed) && gameState.status !== 'active';
+  document.getElementById('startBtn').classList.toggle('hidden', !canStart);
+
+  // If game is already active, show Return to Game
+  let returnBtn = document.getElementById('returnToGameBtn');
+  if (!returnBtn) {
+    returnBtn = document.createElement('button');
+    returnBtn.id = 'returnToGameBtn';
+    returnBtn.className = 'btn';
+    returnBtn.textContent = 'Return to Game';
+    returnBtn.onclick = function() { showGame(); };
+    const startBtn = document.getElementById('startBtn');
+    if (startBtn && startBtn.parentNode) {
+      startBtn.parentNode.insertBefore(returnBtn, startBtn);
+    } else {
+      document.getElementById('playerDash').appendChild(returnBtn);
+    }
+  }
+  returnBtn.style.display = gameState.status === 'active' ? 'block' : 'none';
+  returnBtn.classList.toggle('hidden', gameState.status !== 'active');
+
+  // Build the right number of forms
+  const me = gameState.players.find(p => p.id === gameState.currentPlayerId);
+  const myActive = gameState.items.filter(i => i.submittedBy === me.name && !i.vetoed).length;
+  const needed = Math.max(0, gameState.entriesRequired - myActive);
+  const reqEl = document.getElementById('requiredCount');
+  if (reqEl) reqEl.textContent = gameState.entriesRequired;
+  const formsEl = document.getElementById('itemForms');
+  if (needed === 0 && !gameState.items.find(i => i.submittedBy === me.name && i.vetoed)) {
+    document.getElementById('addItemCard').classList.add('hidden');
+  } else {
+    document.getElementById('addItemCard').classList.remove('hidden');
+    formsEl.innerHTML = '';
+    for (let i = 0; i < Math.max(needed, 1); i++) {
+      formsEl.innerHTML += `
+        <div style="margin-bottom:16px; padding-bottom:12px; border-bottom:1px solid var(--border);">
+          <div class="small">Item ${i + 1}</div>
+          <input class="item-name" placeholder="e.g. a cute dog" style="margin-top:6px;">
+          <textarea class="item-desc" placeholder="Optional description" rows="2"></textarea>
+          <label class="small">How many times does everyone need to find it?</label>
+          <input type="number" class="item-qty" min="1" max="20" value="1">
+        </div>
+      `;
+    }
+  }
+
+  renderItemsPreview();
+  showScreen('playerDash');
+}
+
+function submitAllItems() {
+  if (!gameState || !gameState.currentPlayerId) {
+    return alert('Not in a game yet. Go to Main Menu and join or create a game.');
+  }
+  const me = gameState.players.find(p => p.id === gameState.currentPlayerId);
+  if (!me) return alert('Player not found — try rejoining from the Main Menu');
+  const names = document.querySelectorAll('.item-name');
+  const descs = document.querySelectorAll('.item-desc');
+  const qtys = document.querySelectorAll('.item-qty');
+  if (!names.length) return alert('No item forms found. Refresh and try again.');
+  let added = 0;
+  names.forEach((nameEl, i) => {
+    const name = nameEl.value.trim();
+    if (!name) return;
+    const desc = (descs[i] && descs[i].value.trim()) || '';
+    const qty = parseInt(qtys[i] && qtys[i].value) || 1;
+    gameState.items.push({
+      id: 'i' + Date.now() + i,
+      name, description: desc, quantity: qty,
+      submittedBy: me.name, vetoed: false
+    });
+    if (!gameState.pastItems) gameState.pastItems = [];
+    gameState.pastItems.push({ name, description: desc, quantity: qty, submittedBy: me.name, date: new Date().toISOString() });
+    added++;
+  });
+  if (added === 0) return alert('Fill in at least one item name');
+  saveState();
+  showLobby();
+  toast(`Added ${added} item${added > 1 ? 's' : ''}!`);
+}
+
+function vetoItem(itemId) {
+  const myId = gameState.currentPlayerId;
+  if (gameState.vetoesUsed[myId]) return alert('You already used your one veto');
+  const item = gameState.items.find(i => i.id === itemId);
+  if (!item || item.vetoed) return;
+  item.vetoed = true;
+  gameState.vetoesUsed[myId] = true;
+  saveState();
+  showLobby();
+  toast('Vetoed — submitter must replace it');
+}
+
+function requestEdit(itemId) {
+  const item = gameState.items.find(i => i.id === itemId);
+  if (item) {
+    item.editRequested = true;
+    item.vetoed = true;
+    saveState();
+    showLobby();
+    toast('Edit requested — they will see the form again');
+  }
+}
+
+function hostOverrideVeto(itemId) {
+  const item = gameState.items.find(i => i.id === itemId);
+  if (item) {
+    item.vetoed = false;
+    item.editRequested = false;
+    saveState();
+    showLobby();
+    toast('Host overrode veto');
+  }
+}
+
+function handleReaction(itemId, value) {
+  if (!value) return;
+  if (value === 'veto') {
+    vetoItem(itemId);
+  } else {
+    reactToItem(itemId, value);
+    if (value === 'clarify' || value === 'hard') {
+      toast('Submitter will be notified to take a look');
+    }
+  }
+}
+
+function reactToItem(itemId, reaction) {
+  const myId = gameState.currentPlayerId;
+  if (!gameState.reactions[itemId]) gameState.reactions[itemId] = {};
+  gameState.reactions[itemId][myId] = reaction;
+  saveState();
+  renderItemsPreview();
+  toast('Reaction saved');
+}
+
+function renderItemsPreview() {
+  const el = document.getElementById('itemsList');
+  const preview = document.getElementById('itemsPreview');
+  const isHost = gameState.players.find(p => p.id === gameState.currentPlayerId)?.isHost;
+  const myId = gameState.currentPlayerId;
+  if (gameState.items.length === 0) {
+    preview.classList.add('hidden');
+    return;
+  }
+  preview.classList.remove('hidden');
+  el.innerHTML = gameState.items.map(i => {
+    const reactions = gameState.reactions[i.id] || {};
+    const myReaction = reactions[myId];
+    const vetoBtn = !i.vetoed && !gameState.vetoesUsed[myId] && i.submittedBy !== gameState.players.find(p=>p.id===myId).name
+      ? `<button class="btn-small btn-danger" onclick="vetoItem('${i.id}')">Veto</button>` : '';
+    const overrideBtn = isHost && i.vetoed ? `<button class="btn-small btn-warn" onclick="hostOverrideVeto('${i.id}')">Override</button>` : '';
+    const requestEditBtn = isHost && !i.vetoed && i.submittedBy !== gameState.players.find(p=>p.id===myId).name
+      ? `<button class="btn-small btn-warn" onclick="requestEdit('${i.id}')">Request edit</button>` : '';
+    const allReactions = gameState.reactions[i.id] || {};
+    const reactionLines = Object.entries(allReactions).map(([pid, reaction]) => {
+      const pName = gameState.players.find(p => p.id === pid)?.name || 'Someone';
+      const label = reaction === 'clarify' ? 'needs clarification' :
+                    reaction === 'hard' ? 'might be too hard' :
+                    reaction === 'nice' ? 'said nice one!' : reaction;
+      return `<div class="small">${pName} ${label}</div>`;
+    }).join('');
+    const reactionBtns = !i.vetoed ? `
+      <select class="reaction-btn" onchange="handleReaction('${i.id}', this.value)" style="width:auto; margin-top:6px; padding:4px 8px;">
+        <option value="">React...</option>
+        <option value="clarify">Need clarification</option>
+        <option value="hard">Might be too hard</option>
+        <option value="nice">Nice one!</option>
+        <option value="veto">Veto (force resubmit)</option>
+      </select>
+      ${reactionLines}
+    ` : '';
+    return `
+      <div style="padding:8px 0; border-bottom:1px solid var(--border);">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span>${i.vetoed ? '🚫 ' : '• '}${i.name} <span class="small">×${i.quantity} (${i.submittedBy})</span></span>
+          <span>${vetoBtn}${overrideBtn}${requestEditBtn}</span>
+        </div>
+        ${i.vetoed ? '<div class="small" style="color:var(--danger);">Vetoed — needs replacement</div>' : ''}
+        ${i.editRequested ? '<div class="small" style="color:var(--warn);">Host requested an edit</div>' : ''}
+        ${reactionBtns}
+      </div>
+    `;
+  }).join('');
+}
+
+function startGame() {
+  try {
+    const activeItems = gameState.items.filter(i => !i.vetoed);
+    if (activeItems.length === 0) return alert('Need at least one FOFA item before starting');
+    
+    gameState.status = 'active';
+    gameState.startTime = new Date().toISOString();
+    gameState.players.forEach(p => { 
+      if (!gameState.findings[p.id]) gameState.findings[p.id] = {}; 
+    });
+    saveState();
+    
+    // Force the game screen
+    showScreen('game');
+    showGame();
+    
+    alert('Game started! You should now see the hunting checklist.');
+  } catch (e) {
+    alert('Start failed: ' + e.message);
+  }
+}
+
+function showGame() {
+  const start = new Date(gameState.startTime || Date.now());
+  document.getElementById('gameStatus').textContent = 
+    `Started ${start.toLocaleDateString()} • Photos: ${gameState.photoMode || 'optional'}`;
+  
+  const isHost = gameState.players.find(p => p.id === gameState.currentPlayerId)?.isHost;
+  const hostDash = document.getElementById('hostDash');
+  const showHostBtn = document.getElementById('showHostBtn');
+  const tabHost = document.getElementById('tabHost');
+  if (hostDash) hostDash.classList.add('hidden');
+  if (showHostBtn) showHostBtn.classList.add('hidden');
+  if (tabHost) tabHost.style.display = isHost ? '' : 'none';
+  if (isHost) renderHostControls();
+  
+  renderChecklist();
+  renderProgress();
+  showScreen('game');
+  
+  // Force hide the player dashboard start button if it somehow appears
+  const startBtn = document.getElementById('startBtn');
+  if (startBtn) startBtn.classList.add('hidden');
+}
+
+function hostEndGame() {
+  if (gameState.status !== 'active') return alert('Game is not running');
+  const activeItems = gameState.items.filter(i => !i.vetoed);
+  const total = activeItems.length;
+  let best = null;
+  let bestCount = -1;
+  gameState.players.forEach(p => {
+    const findings = gameState.findings[p.id] || {};
+    let completed = 0;
+    activeItems.forEach(item => {
+      const valid = ((findings[item.id]?.finds) || []).filter(f => !f.contested).length;
+      if (valid >= item.quantity) completed++;
+    });
+    if (completed > bestCount) { bestCount = completed; best = p; }
+  });
+  gameState.status = 'ended';
+  const duration = Math.round((Date.now() - new Date(gameState.startTime || Date.now())) / 60000);
+  if (!gameState.history) gameState.history = [];
+  gameState.history.push({ winner: best?.name || 'No one', duration, date: new Date().toISOString(), items: total });
+  document.getElementById('winnerBanner').classList.remove('hidden');
+  document.getElementById('winnerText').textContent = `${best?.name || 'No one'} wins with ${bestCount} of ${total} items.`;
+  saveState();
+  showGame();
+  toast('Game ended by host');
+}
+
+function hostAcceptContest(findId) {
+  Object.values(gameState.findings).forEach(playerFindings => {
+    Object.values(playerFindings).forEach(itemData => {
+      if (!itemData.finds) return;
+      itemData.finds = itemData.finds.filter(f => f.id !== findId);
+    });
+  });
+  saveState();
+  renderChecklist();
+  renderHostControls();
+  toast('Host accepted the rejection — find removed');
+}
+
+function hostOverrideContest(findId) {
+  // Find the contested find and restore it
+  Object.values(gameState.findings).forEach(playerFindings => {
+    Object.values(playerFindings).forEach(itemData => {
+      if (!itemData.finds) return;
+      const find = itemData.finds.find(f => f.id === findId);
+      if (find && find.contested) {
+        find.contested = false;
+        if (find.tempPhoto) {
+          find.photo = find.tempPhoto;
+          find.tempPhoto = null;
+        }
+      }
+    });
+  });
+  saveState();
+  renderChecklist();
+  renderHostControls();
+  toast('Host overrode contest — photo restored if there was one');
+}
+
+function renderHostControls() {
+  const el = document.getElementById('hostItemControls');
+  if (!el) return;
+  const contested = [];
+  Object.entries(gameState.findings || {}).forEach(([pid, playerFindings]) => {
+    Object.entries(playerFindings).forEach(([itemId, itemData]) => {
+      if (!itemData.finds) return;
+      itemData.finds.forEach(find => {
+        if (find.contested) {
+          const item = gameState.items.find(i => i.id === itemId);
+          contested.push({ findId: find.id, name: item?.name || 'Item', player: gameState.players.find(p => p.id === pid)?.name });
+        }
+      });
+    });
+  });
+  el.innerHTML = contested.length
+    ? '<div class="small" style="margin-bottom:8px; color:#fca5a5;">Contested — host must choose:</div>' +
+      contested.map(c => 
+        `<div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border);">
+          <span>${c.name} <span class="small">(${c.player})</span></span>
+          <span>
+            <button class="btn-small" onclick="hostOverrideContest('${c.findId}')" style="background:#166534;">Keep this find</button>
+            <button class="btn-small" onclick="hostAcceptContest('${c.findId}')" style="margin-left:4px; background:#991b1b;">Remove this find</button>
+          </span>
+        </div>`
+      ).join('')
+    : '<p class="small">No contested finds right now.</p>';
+}
+
+function renderChecklist() {
+  const el = document.getElementById('checklist');
+  const myId = gameState.currentPlayerId;
+  const myFindings = gameState.findings[myId] || {};
+  const activeItems = gameState.items.filter(i => !i.vetoed);
+  el.innerHTML = activeItems.map(item => {
+    const itemData = myFindings[item.id] || { finds: [] };
+    const finds = itemData.finds || [];
+    const validCount = finds.filter(f => !f.contested).length || 0;
+    const complete = validCount >= item.quantity;
+    return `
+      <div class="item">
+        <div style="flex:1;">
+          <div><strong>${item.name}</strong> <span class="badge">×${item.quantity}</span>
+            ${complete ? '<span class="badge">Done</span>' : ''}
+          </div>
+          ${item.description ? `<div class="small">${item.description}</div>` : ''}
+          <div class="small">Submitted by ${item.submittedBy}</div>
+          <div class="small" style="margin:6px 0;">${validCount} of ${item.quantity} found</div>
+          ${finds.map((find, idx) => `
+            <div style="border-top:1px solid var(--border); padding:8px 0; margin-top:4px;">
+              <div class="small" style="font-weight:bold;">Find ${idx + 1} of ${item.quantity} ${find.contested ? '<span style="color:#ef4444;">🚩 Contested</span>' : ''}</div>
+              ${find.photo ? `<img class="find-thumb" data-find="${find.id}" style="width:70px; height:70px; object-fit:cover; border-radius:6px; margin:4px 0; cursor:pointer;"><button class="btn-small btn-secondary" data-find="${find.id}" style="margin-left:6px;">Save photo</button>` : `<div style="margin:6px 0;">
+                <label style="display:block; font-size:0.9rem; margin-bottom:4px;">Add photo:</label>
+                <input type="file" accept="image/*" id="photo-${find.id}" style="display:block; width:100%; margin-bottom:6px;">
+                <button class="btn-small" onclick="usePhotoForFind('${item.id}', '${find.id}')">Use this photo</button>
+              </div>`}
+              ${!find.contested ? `<button class="btn-small" data-contest="${find.id}" data-item="${item.id}" style="background:#334155; color:#e2e8f0; margin-left:6px;">Contest</button>` : `
+                <div class="small" style="margin-top:4px;">Does this count?</div>
+                <button class="btn-small" onclick="resolveVote('${item.id}', '${find.id}', true)" style="background:#166534;">👍 Yes</button>
+                <button class="btn-small" onclick="resolveVote('${item.id}', '${find.id}', false)" style="background:#991b1b;">👎 No</button>
+              `}
+            </div>
+          `).join('')}
+          ${!complete ? `<button class="btn btn-small" data-found="${item.id}" style="margin-top:8px;">I found one</button>` : ''}
+          <div class="progress-bar"><div class="progress-fill" style="width:${Math.min(100, (validCount / item.quantity) * 100)}%"></div></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+  attachPhotoHandlers();
+}
+
+function usePhotoForFind(itemId, findId) {
+  const input = document.getElementById('photo-' + findId);
+  if (!input || !input.files || !input.files[0]) return alert('Choose a photo first');
+  const file = input.files[0];
+  const reader = new FileReader();
+  reader.onload = function() {
+    const original = reader.result;
+    compressPhoto(original, function(compressed) {
+      attachPhotoToFind(itemId, findId, compressed, original);
+    });
+  };
+  reader.onerror = function() { alert('Could not read photo'); };
+  reader.readAsDataURL(file);
+}
+
+function compressPhoto(dataUrl, callback) {
+  const img = new Image();
+  img.onload = function() {
+    const canvas = document.createElement('canvas');
+    const max = 800;
+    let w = img.width, h = img.height;
+    if (w > max || h > max) {
+      if (w > h) { h = Math.round(h * max / w); w = max; }
+      else { w = Math.round(w * max / h); h = max; }
+    }
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, w, h);
+    callback(canvas.toDataURL('image/jpeg', 0.7));
+  };
+  img.onerror = function() { callback(dataUrl); };
+  img.src = dataUrl;
+}
+
+function attachPhotoHandlers() {
+  document.querySelectorAll('.find-thumb').forEach(img => {
+    try {
+      const src = findPhotoById(img.dataset.find);
+      if (src) img.src = src;
+    } catch (e) {}
+    img.onclick = function() {
+      const s = findPhotoById(this.dataset.find);
+      if (s) viewPhotoData(s);
+    };
+  });
+  document.querySelectorAll('button[data-find]').forEach(btn => {
+    if (btn.textContent.includes('Save')) {
+      btn.onclick = function() {
+        const src = findOriginalById(this.dataset.find);
+        if (src) downloadPhoto(src);
+      };
+    }
+  });
+  document.querySelectorAll('button[data-contest]').forEach(btn => {
+    btn.onclick = function() {
+      contestFind(this.dataset.item, this.dataset.contest);
+    };
+  });
+  document.querySelectorAll('button[data-found]').forEach(btn => {
+    btn.onclick = function() {
+      incrementFind(this.dataset.found);
+    };
+  });
+}
+
+function attachPhotoToFind(itemId, findId, photoData, originalData) {
+  const myId = gameState.currentPlayerId;
+  const itemData = gameState.findings[myId]?.[itemId];
+  if (!itemData?.finds) return;
+  const find = itemData.finds.find(f => f.id === findId);
+  if (!find) return;
+  find.photo = photoData;
+  find.originalPhoto = originalData || photoData;
+  saveState();
+  // Update just the thumbnail instead of full re-render when possible
+  const thumb = document.querySelector(`img[data-find="${findId}"]`);
+  if (thumb) {
+    thumb.src = photoData;
+  } else {
+    renderChecklist();
+  }
+  toast('Photo added');
+}
+
+function findPhotoById(findId) {
+  const myId = gameState.currentPlayerId;
+  const findings = gameState.findings[myId] || {};
+  for (const itemData of Object.values(findings)) {
+    const find = (itemData.finds || []).find(f => f.id === findId);
+    if (find) return find.photo;
+  }
+  return null;
+}
+
+function findOriginalById(findId) {
+  const myId = gameState.currentPlayerId;
+  const findings = gameState.findings[myId] || {};
+  for (const itemData of Object.values(findings)) {
+    const find = (itemData.finds || []).find(f => f.id === findId);
+    if (find) return find.originalPhoto || find.photo;
+  }
+  return null;
+}
+
+function incrementFind(itemId) {
+  const myId = gameState.currentPlayerId;
+  if (!gameState.findings[myId]) gameState.findings[myId] = {};
+  if (!gameState.findings[myId][itemId]) gameState.findings[myId][itemId] = { finds: [] };
+  const itemData = gameState.findings[myId][itemId];
+  const item = gameState.items.find(i => i.id === itemId);
+  const validCount = (itemData.finds || []).filter(f => !f.contested).length;
+  if (validCount >= item.quantity) return;
+
+  if (!itemData.finds) itemData.finds = [];
+  itemData.finds.push({
+    id: 'f' + Date.now(),
+    photo: null,
+    contested: false,
+    tempPhoto: null
+  });
+  saveState();
+  renderChecklist();
+  renderProgress();
+  toast('Find added');
+  checkWin();
+}
+
+function contestFind(itemId, findId) {
+  const myId = gameState.currentPlayerId;
+  const itemData = gameState.findings[myId]?.[itemId];
+  if (!itemData?.finds) return;
+  const find = itemData.finds.find(f => f.id === findId);
+  if (!find) return;
+  find.contested = true;
+  if (find.photo) {
+    find.tempPhoto = find.photo;
+    find.tempOriginal = find.originalPhoto;
+    find.photo = null;
+  }
+  saveState();
+  renderChecklist();
+  renderHostControls();
+  toast('Contested — photo held until resolved');
+}
+
+function resolveVote(itemId, findId, accept) {
+  const myId = gameState.currentPlayerId;
+  const itemData = gameState.findings[myId]?.[itemId];
+  if (!itemData?.finds) return;
+  const find = itemData.finds.find(f => f.id === findId);
+  if (!find) return;
+  // Record the vote but do NOT resolve — host must still decide
+  if (!find.votes) find.votes = {};
+  find.votes[myId] = accept;
+  saveState();
+  renderChecklist();
+  renderHostControls();
+  toast(accept ? 'You voted yes — host still decides' : 'You voted no — host still decides');
+}
+
+function viewPhotoData(src) {
+  let modal = document.getElementById('photoModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'photoModal';
+    modal.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.9); z-index:200; display:flex; align-items:center; justify-content:center; padding:16px;';
+    modal.innerHTML = '<img id="photoModalImg" style="max-width:100%; max-height:90vh; border-radius:8px;"><button onclick="document.getElementById(\'photoModal\').remove()" style="position:absolute; top:16px; right:16px; background:#fff; border:none; border-radius:50%; width:36px; height:36px; font-size:1.2rem;">×</button>';
+    document.body.appendChild(modal);
+  }
+  document.getElementById('photoModalImg').src = src;
+  modal.style.display = 'flex';
+}
+
+function downloadPhoto(src) {
+  // Try Web Share API first (works best on iPhone for saving to Photos)
+  if (navigator.share && navigator.canShare) {
+    fetch(src)
+      .then(res => res.blob())
+      .then(blob => {
+        const file = new File([blob], 'fofa-photo.jpg', { type: 'image/jpeg' });
+        if (navigator.canShare({ files: [file] })) {
+          return navigator.share({ files: [file], title: 'FOFA Photo' });
+        }
+        throw new Error('cannot share');
+      })
+      .then(() => toast('Shared — choose Save Image to add to Photos'))
+      .catch(() => openPhotoToSave(src));
+  } else {
+    openPhotoToSave(src);
+  }
+}
+
+function openPhotoToSave(src) {
+  // Fallback: open full image so user can long-press and Save to Photos
+  const w = window.open();
+  if (w) {
+    w.document.write('<img src="' + src + '" style="max-width:100%">');
+    w.document.close();
+    toast('Long-press the photo and choose Save Image');
+  } else {
+    // Last resort download
+    const a = document.createElement('a');
+    a.href = src;
+    a.download = 'fofa-photo.jpg';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    toast('Download started — check Files');
+  }
+}
+
+function toggleHostView() {
+  const dash = document.getElementById('hostDash');
+  const btn = document.getElementById('showHostBtn');
+  if (!dash || !btn) return;
+  const currentlyShowing = !dash.classList.contains('hidden');
+  dash.classList.toggle('hidden', currentlyShowing);
+  btn.classList.toggle('hidden', !currentlyShowing);
+}
+
+function renderProgress() {
+  const el = document.getElementById('allProgress');
+  const activeItems = gameState.items.filter(i => !i.vetoed);
+  const total = activeItems.length;
+  el.innerHTML = gameState.players.map(p => {
+    const findings = gameState.findings[p.id] || {};
+    let completed = 0;
+    activeItems.forEach(item => {
+      const itemData = findings[item.id];
+      const valid = (itemData?.finds || []).filter(f => !f.contested).length;
+      if (valid >= item.quantity) completed++;
+    });
+    const pct = total ? Math.round((completed / total) * 100) : 0;
+    return `
+      <div class="player-row">
+        <span>${p.name}${p.id === gameState.currentPlayerId ? ' (you)' : ''}</span>
+        <span>${completed}/${total}</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+    `;
+  }).join('');
+}
+
+function showProgress() {
+  document.getElementById('progressPanel').classList.toggle('hidden');
+}
+
+function checkWin() {
+  const activeItems = gameState.items.filter(i => !i.vetoed);
+  const total = activeItems.length;
+  for (const p of gameState.players) {
+    const findings = gameState.findings[p.id] || {};
+    let completed = 0;
+    activeItems.forEach(item => {
+      const itemData = findings[item.id];
+      const valid = (itemData?.finds || []).filter(f => !f.contested).length;
+      if (valid >= item.quantity) completed++;
+    });
+    if (completed === total && total > 0) {
+      gameState.status = 'ended';
+      const duration = Math.round((Date.now() - new Date(gameState.startTime)) / 60000);
+      const winnerName = p.name;
+      // Save to history
+      if (!gameState.history) gameState.history = [];
+      gameState.history.push({
+        winner: winnerName,
+        duration: duration,
+        date: new Date().toISOString(),
+        items: total
+      });
+      document.getElementById('winnerBanner').classList.remove('hidden');
+      document.getElementById('winnerText').textContent = `${winnerName} finished first! Round lasted ~${duration} minutes.`;
+      endGameCleanup();
+      saveState();
+      return;
+    }
+  }
+}
+
+function saveState() {
+  if (currentGameCode && gameState.code) {
+    games[currentGameCode] = JSON.parse(JSON.stringify(gameState));
+  }
+  try {
+    localStorage.setItem('fofaGames', JSON.stringify(games));
+    localStorage.setItem('fofaCurrent', currentGameCode || '');
+    localStorage.setItem('fofaName', myPlayerName || '');
+  } catch (e) {}
+  // Sync to Firebase if available
+  if (window.fofaDb && currentGameCode) {
+    try {
+      const clean = JSON.parse(JSON.stringify(gameState));
+      // Don't sync huge base64 photos to RTDB — store separately later
+      Object.values(clean.findings || {}).forEach(pf => {
+        Object.values(pf).forEach(item => {
+          (item.finds || []).forEach(f => {
+            if (f.photo && f.photo.length > 500) f.photo = '[photo]';
+            if (f.originalPhoto) delete f.originalPhoto;
+            if (f.tempPhoto) delete f.tempPhoto;
+            if (f.tempOriginal) delete f.tempOriginal;
+          });
+        });
+      });
+      window.fofaSet(window.fofaRef(window.fofaDb, 'games/' + currentGameCode), clean);
+    } catch (e) { console.warn('Firebase sync failed', e); }
+  }
+}
+
+function loadState() {
+  try {
+    const g = localStorage.getItem('fofaGames');
+    if (g) games = JSON.parse(g);
+    currentGameCode = localStorage.getItem('fofaCurrent') || null;
+    myPlayerName = localStorage.getItem('fofaName') || '';
+  } catch (e) {}
+
+  // Real-time sync from Firebase
+  if (window.fofaDb) {
+    window.fofaOnValue(window.fofaRef(window.fofaDb, 'games'), (snap) => {
+      const remote = snap.val();
+      if (remote) {
+        games = { ...games, ...remote };
+        if (currentGameCode && games[currentGameCode]) {
+          gameState = games[currentGameCode];
+          if (document.querySelector('.screen.active')?.id === 'playerDash') showLobby();
+          else if (document.querySelector('.screen.active')?.id === 'game') showGame();
+        }
+      }
+    });
+  }
+
+  if (currentGameCode && games[currentGameCode]) {
+    gameState = games[currentGameCode];
+    if (gameState.status === 'active' || gameState.status === 'ended') showGame();
+    else if (gameState.code) showLobby();
+  }
+  renderGameTabs();
+}
+
+function renderGameTabs() {
+  let bar = document.getElementById('gameTabs');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'gameTabs';
+    bar.style.cssText = 'display:flex; gap:6px; overflow-x:auto; padding:8px 0; margin-bottom:8px;';
+    const gameEl = document.getElementById('game');
+    if (gameEl) gameEl.insertBefore(bar, gameEl.firstChild);
+  }
+  const codes = Object.keys(games);
+  bar.innerHTML = `<button class="btn-small btn-secondary" onclick="showScreen('welcome')">Main Menu</button>` +
+    codes.map(c => `<button class="btn-small ${c === currentGameCode ? 'btn' : 'btn-secondary'}" onclick="switchGame('${c}')">${games[c].code || c}</button>`).join('');
+}
+
+function switchGame(code) {
+  if (!games[code]) return;
+  if (currentGameCode && gameState.code) games[currentGameCode] = JSON.parse(JSON.stringify(gameState));
+  currentGameCode = code;
+  gameState = games[code];
+  saveState();
+  if (gameState.status === 'active' || gameState.status === 'ended') showGame();
+  else showLobby();
+  renderGameTabs();
+}
+
+function openHelp() {
+  const m = document.getElementById('helpModal');
+  if (!m) return;
+  const isOpen = m.style.display === 'flex';
+  if (isOpen) {
+    m.style.display = 'none';
+    m.classList.remove('active');
+  } else {
+    m.style.display = 'flex';
+    m.classList.add('active');
+  }
+}
+function closeHelp() {
+  const m = document.getElementById('helpModal');
+  if (m) { m.style.display = 'none'; m.classList.remove('active'); }
+}
+function openLegendary() {
+  const m = document.getElementById('legendaryModal');
+  if (m) { m.style.display = 'flex'; m.classList.add('active'); }
+}
+function closeLegendary() {
+  const m = document.getElementById('legendaryModal');
+  if (m) { m.style.display = 'none'; m.classList.remove('active'); }
+}
+function submitLegendary() {
+  const file = document.getElementById('legendaryPhoto').files[0];
+  if (!file) return alert('Please choose a photo');
+  // Single-device demo: just note it was submitted
+  document.getElementById('legendaryStatus').textContent = 'Photo submitted! Family will review it for the lifetime win.';
+  toast('Legendary photo submitted');
+  // In a real version this would upload and flag for review
+}
+
+function showPastItems() {
+  // Populate user dropdown
+  const users = [...new Set((gameState.pastItems || []).map(i => i.submittedBy))].sort();
+  const select = document.getElementById('pastUserFilter');
+  select.innerHTML = '<option value="all">All</option>' + users.map(u => `<option value="${u}">${u}</option>`).join('');
+  renderPastItems();
+  showScreen('pastItems');
+}
+
+function renderPastItems() {
+  const query = (document.getElementById('pastSearch')?.value || '').toLowerCase().trim();
+  const userFilter = document.getElementById('pastUserFilter')?.value || 'all';
+  const items = (gameState.pastItems || []).slice().reverse();
+  
+  let filtered = items;
+  if (userFilter !== 'all') {
+    filtered = filtered.filter(i => i.submittedBy === userFilter);
+  }
+  if (query) {
+    filtered = filtered.filter(i => 
+      i.name.toLowerCase().includes(query) || 
+      (i.description || '').toLowerCase().includes(query)
+    );
+  }
+
+  // Suggestions dropdown
+  const suggEl = document.getElementById('pastSuggestions');
+  if (query && filtered.length) {
+    const suggestions = [...new Set(filtered.map(i => i.name))].slice(0, 8);
+    suggEl.innerHTML = suggestions.map(name => 
+      `<div style="padding:8px 12px; cursor:pointer; border-bottom:1px solid var(--border);" onclick="selectSuggestion('${name.replace(/'/g, "\\'")}')">${name}</div>`
+    ).join('');
+    suggEl.style.display = 'block';
+  } else {
+    suggEl.style.display = 'none';
+  }
+
+  const el = document.getElementById('pastItemsList');
+  if (!filtered.length) {
+    el.innerHTML = '<p class="small">No matching past items.</p>';
+    return;
+  }
+  el.innerHTML = filtered.map(i => `
+    <div style="padding:10px 0; border-bottom:1px solid var(--border);">
+      <div><strong>${i.name}</strong> <span class="badge">×${i.quantity}</span></div>
+      ${i.description ? `<div class="small">${i.description}</div>` : ''}
+      <div class="small">Submitted by ${i.submittedBy} • ${new Date(i.date).toLocaleDateString()}</div>
+    </div>
+  `).join('');
+}
+
+function selectSuggestion(name) {
+  document.getElementById('pastSearch').value = name;
+  document.getElementById('pastSuggestions').style.display = 'none';
+  renderPastItems();
+}
+
+// Scrub photos at end of game (demo note — real version clears storage)
+function endGameCleanup() {
+  // In full version: delete all photo files from this round
+  toast('Photos cleared for this round. Item ideas saved to Past Items.');
+}
+
+function showGameTab(which) {
+  const host = document.getElementById('hostDash');
+  const lb = document.getElementById('leaderboardPanel');
+  const check = document.getElementById('checklist')?.closest('.card');
+  const isHost = gameState.players.find(p => p.id === gameState.currentPlayerId)?.isHost;
+  // Hide all panels first
+  if (host) host.classList.add('hidden');
+  if (lb) lb.classList.add('hidden');
+  if (check) check.style.display = 'none';
+  // Show the selected one
+  if (which === 'host' && isHost) {
+    if (host) host.classList.remove('hidden');
+  } else if (which === 'leaderboard') {
+    if (lb) lb.classList.remove('hidden');
+    renderLeaderboardPanel();
+  } else {
+    // checklist (default)
+    if (check) check.style.display = '';
+    renderChecklist();
+  }
+  // Highlight active tab
+  document.getElementById('tabChecklist')?.classList.toggle('btn', which === 'checklist' || !which);
+  document.getElementById('tabHost')?.classList.toggle('btn', which === 'host');
+}
+
+function deleteCurrentGame() {
+  if (!currentGameCode) return;
+  const me = gameState.players?.find(p => p.id === gameState.currentPlayerId);
+  if (!me?.isHost) return alert('Only the host can delete a game');
+  if (!confirm('Delete this game and all its items, finds, and photos for everyone? This cannot be undone.')) return;
+  delete games[currentGameCode];
+  if (window.fofaDb) {
+    window.fofaSet(window.fofaRef(window.fofaDb, 'games/' + currentGameCode), null);
+  }
+  currentGameCode = null;
+  gameState = {};
+  saveState();
+  showScreen('welcome');
+  toast('Game deleted');
+  renderGameTabs();
+}
+
+function clearAllGames() {
+  if (!confirm('Delete ALL games on this device and in the shared database?')) return;
+  games = {};
+  currentGameCode = null;
+  gameState = {};
+  if (window.fofaDb) {
+    window.fofaSet(window.fofaRef(window.fofaDb, 'games'), null);
+  }
+  try {
+    localStorage.removeItem('fofaGames');
+    localStorage.removeItem('fofaCurrent');
+  } catch(e) {}
+  showScreen('welcome');
+  toast('All games cleared');
+  renderGameTabs();
+}
+
+function goToStart() {
+  showScreen('welcome');
+}
+
+function renderLeaderboardPanel() {
+  const history = gameState.history || [];
+  const wins = {};
+  history.forEach(h => { wins[h.winner] = (wins[h.winner] || 0) + 1; });
+  const sorted = Object.entries(wins).sort((a, b) => b[1] - a[1]);
+  const listEl = document.getElementById('leaderboardList');
+  if (listEl) {
+    listEl.innerHTML = sorted.length ? sorted.map(([name, count], i) =>
+      `<div class="player-row"><span>${i + 1}. ${name}</span><span class="badge">${count} win${count > 1 ? 's' : ''}</span></div>`
+    ).join('') : '<p class="small">No rounds finished yet.</p>';
+  }
+  const histEl = document.getElementById('historyList');
+  if (histEl) {
+    histEl.innerHTML = history.slice().reverse().map(h =>
+      `<div style="padding:6px 0; border-bottom:1px solid var(--border);">${h.winner} • ${h.duration} min • ${new Date(h.date).toLocaleDateString()}</div>`
+    ).join('') || '<p class="small">No history yet.</p>';
+  }
+}
+
+function goToStart() {
+  showScreen('welcome');
+}
+
+function showLeaderboard() {
+  // If we're in a game, show as tab panel; otherwise go to screen
+  if (document.querySelector('.screen.active')?.id === 'game') {
+    showGameTab('leaderboard');
+  } else {
+    const history = gameState.history || [];
+    const wins = {};
+    history.forEach(h => { wins[h.winner] = (wins[h.winner] || 0) + 1; });
+    const sorted = Object.entries(wins).sort((a, b) => b[1] - a[1]);
+    const listEl = document.getElementById('leaderboardList');
+    if (listEl) {
+      listEl.innerHTML = sorted.length ? sorted.map(([name, count], i) =>
+        `<div class="player-row"><span>${i + 1}. ${name}</span><span class="badge">${count}</span></div>`
+      ).join('') : '<p class="small">No rounds finished yet.</p>';
+    }
+    showScreen('leaderboard');
+  }
+}
+
+window.addEventListener('load', function() {
+  loadState();
+  // Pre-fill invite code from link (e.g. ?code=ABC12)
+  const params = new URLSearchParams(window.location.search);
+  const codeFromUrl = params.get('code');
+  if (codeFromUrl) {
+    const joinField = document.getElementById('joinCode');
+    if (joinField) joinField.value = codeFromUrl.toUpperCase();
+    toast('Invite code filled in — enter your name and tap Join Game');
+  }
+  const helpBtn = document.getElementById('helpBtn');
+  if (helpBtn && document.getElementById('welcome')?.classList.contains('active')) {
+    helpBtn.style.display = 'block';
+  }
+});
+</script>
+
+<div style="margin-top:40px; padding:16px; background:#1e293b; border-radius:12px; font-size:0.85rem; color:#94a3b8;">
+  <strong>FOFA — Updated single-device test version</strong><br><br>
+  • Items visible immediately when submitted<br>
+  • One veto per player during setup (host can override)<br>
+  • Clarification / “too hard” / “nice one” reactions<br>
+  • Honor system: finds count until someone rejects → then vote<br>
+  • Photos optional or required<br>
+  • Round duration tracked<br>
+  • Host is also a player<br><br>
+  Test the flow, then we can refine before adding real multiplayer.
+</div>
+</body>
+</html>
