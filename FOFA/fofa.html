@@ -359,30 +359,25 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import { getDatabase, ref, set, onValue, get, push } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
-import { getStorage, ref as storageRef, uploadString, getDownloadURL } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyDCQIHKnrpdhFWGfTK2IpbAyw8sdPb8-nM",
-  authDomain: "fofa-first-one-find-a.firebaseapp.com",
-  projectId: "fofa-first-one-find-a",
-  storageBucket: "fofa-first-one-find-a.firebasestorage.app",
-  messagingSenderId: "216522126102",
-  appId: "1:216522126102:web:3374a977a2606da6add637",
-  databaseURL: "https://fofa-first-one-find-a-default-rtdb.firebaseio.com"
-};
-
-const app = initializeApp(firebaseConfig);
-const db = getDatabase(app);
-const storage = getStorage(app);
-window.fofaDb = db;
-window.fofaStorage = storage;
-window.fofaRef = ref;
-window.fofaSet = set;
-window.fofaOnValue = onValue;
-window.fofaGet = get;
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyDCQIHKnrpdhFWGfTK2IpbAyw8sdPb8-nM",
+    authDomain: "fofa-first-one-find-a.firebaseapp.com",
+    projectId: "fofa-first-one-find-a",
+    storageBucket: "fofa-first-one-find-a.firebasestorage.app",
+    messagingSenderId: "216522126102",
+    appId: "1:216522126102:web:3374a977a2606da6add637",
+    databaseURL: "https://fofa-first-one-find-a-default-rtdb.firebaseio.com"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+  window.fofaDb = db;
+  window.fofaRef = (path) => db.ref(path);
+  window.fofaSet = (ref, data) => ref.set(data);
+  window.fofaOnValue = (ref, cb, errCb) => ref.on('value', snap => cb(snap), errCb);
+  window.fofaGet = (ref) => ref.once('value');
 </script>
 <script>
 let games = {}; // code -> gameState
@@ -458,6 +453,10 @@ function createGame() {
   currentGameCode = gameState.code;
   games[currentGameCode] = gameState;
   saveState();
+  // Force immediate write so joiners can find it
+  if (window.fofaDb && window.fofaSet) {
+    window.fofaSet(window.fofaRef('games/' + currentGameCode), gameState).catch(() => {});
+  }
   showScreen('lobby');
   document.getElementById('gameCodeDisplay').textContent = 'Code: ' + gameState.code;
   renderGameTabs();
@@ -558,29 +557,22 @@ function joinGame() {
   myPlayerName = name;
   requestNotif();
 
-  let tries = 0;
-  function tryJoin() {
-    tries++;
-    if (window.fofaDb && window.fofaGet) {
-      window.fofaGet(window.fofaRef(window.fofaDb, 'games/' + code)).then(snap => {
-        const remote = snap.val();
-        if (remote) {
-          games[code] = remote;
-          finishJoin(name, code);
-        } else {
-          toast('Game not found. Check the code or ask the host to create it first.');
-        }
-      }).catch(err => {
-        console.error('Join error', err);
-        toast('Could not reach the game. Refresh and try again.');
-      });
-    } else if (tries < 15) {
-      setTimeout(tryJoin, 400);
-    } else {
-      toast('Database not ready. Refresh the page and try again.');
-    }
+  if (!window.fofaDb) {
+    return alert('Database not loaded. Refresh the page and try again.');
   }
-  tryJoin();
+
+  const gameRef = window.fofaRef('games/' + code);
+  window.fofaGet(gameRef).then(snap => {
+    const remote = snap.val();
+    if (remote) {
+      games[code] = remote;
+      finishJoin(name, code);
+    } else {
+      toast('Game ' + code + ' not found');
+    }
+  }).catch(err => {
+    alert('Join error: ' + (err.message || err));
+  });
 }
 
 function finishJoin(name, code) {
@@ -1283,7 +1275,7 @@ function saveState() {
           });
         });
       });
-      window.fofaSet(window.fofaRef(window.fofaDb, 'games/' + currentGameCode), clean);
+      window.fofaSet(window.fofaRef('games/' + currentGameCode), clean);
     } catch (e) { console.warn('Firebase sync failed', e); }
   }
 }
@@ -1298,7 +1290,7 @@ function loadState() {
 
   // Real-time sync from Firebase
   if (window.fofaDb) {
-    window.fofaOnValue(window.fofaRef(window.fofaDb, 'games'), (snap) => {
+    window.fofaOnValue(window.fofaRef('games'), (snap) => {
       const remote = snap.val();
       if (remote) {
         games = { ...games, ...remote };
@@ -1472,7 +1464,7 @@ function deleteCurrentGame() {
   if (!confirm('Delete this game and all its items, finds, and photos for everyone? This cannot be undone.')) return;
   delete games[currentGameCode];
   if (window.fofaDb) {
-    window.fofaSet(window.fofaRef(window.fofaDb, 'games/' + currentGameCode), null);
+    window.fofaSet(window.fofaRef('games/' + currentGameCode), null);
   }
   currentGameCode = null;
   gameState = {};
@@ -1488,7 +1480,7 @@ function clearAllGames() {
   currentGameCode = null;
   gameState = {};
   if (window.fofaDb) {
-    window.fofaSet(window.fofaRef(window.fofaDb, 'games'), null);
+    window.fofaSet(window.fofaRef('games'), null);
   }
   try {
     localStorage.removeItem('fofaGames');
