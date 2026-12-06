@@ -251,10 +251,9 @@ textarea { min-height: 90px; resize: vertical; }
       <option value="Not Grading">Not Grading</option>
       <option value="To Grade">To Grade</option>
     </select>
-    <div style="position:relative; flex:1; min-width:90px;">
-      <input type="text" id="productTypeSearch" placeholder="Product type..." oninput="filterProductTypeSuggestions()" onkeydown="if(event.key==='Enter'){this.blur();}" style="padding:6px 4px; font-size:0.75rem; width:100%;">
-      <div id="productTypeSuggestions" style="display:none; position:absolute; top:100%; left:0; right:0; background:#2c2c2e; border:1px solid var(--border); border-radius:8px; max-height:150px; overflow-y:auto; z-index:50;"></div>
-    </div>
+    <select id="productTypeSearch" onchange="renderList()" style="flex:1; min-width:90px; padding:6px 4px; font-size:0.75rem;">
+      <option value="">Product type</option>
+    </select>
     <select id="groupBy" onchange="renderList()" oninput="renderList()" onblur="renderList()" style="flex:1; min-width:80px; padding:6px 4px; font-size:0.75rem;">
       <option value="">No Group</option>
       <option value="pokeType">Group by Pokémon</option>
@@ -635,6 +634,7 @@ function save() {
   updateCount();
   renderList();
   refreshProductTypeList();
+  refreshProductTypeFilter();
   return storageOk;
 }
 
@@ -879,6 +879,14 @@ function startEdit(id) {
   });
 }
 
+function refreshProductTypeFilter() {
+  const sel = document.getElementById('productTypeSearch');
+  if (!sel) return;
+  const current = sel.value;
+  const types = [...new Set(items.map(i => (i.productType || '').trim()).filter(Boolean))].sort();
+  sel.innerHTML = '<option value="">Product type</option>' + types.map(t => `<option value="${t.replace(/"/g, '"')}">${t}</option>`).join('');
+  if (types.includes(current)) sel.value = current;
+}
 function filterProductTypeSuggestions() {
   const input = document.getElementById('productTypeSearch');
   const box = document.getElementById('productTypeSuggestions');
@@ -1529,6 +1537,7 @@ document.querySelectorAll('#addView input, #addView select, #addView textarea').
 // Initialize
 updateCount();
 refreshProductTypeList();
+refreshProductTypeFilter();
 toggleSoldDate();
 toggleGrade();
 toggleAskingPrice();
