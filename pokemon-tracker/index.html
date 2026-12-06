@@ -93,8 +93,8 @@ textarea { min-height: 90px; resize: vertical; }
   <div id="editBanner">Editing existing entry</div>
   <div class="form-group">
     <label>Product type</label>
-    <input type="text" id="productType" placeholder="e.g. Figure, Plush, Apparel, Game..." oninput="showFieldSuggestions('productType', this.value)" onfocus="showFieldSuggestions('productType', this.value)" autocomplete="off">
-    <div id="suggestions-productType" class="suggestions"></div>
+    <input type="text" id="productType" list="productTypeList" placeholder="e.g. Figure, Plush, Apparel, Game..." autocomplete="off">
+    <datalist id="productTypeList"></datalist>
   </div>
   <div class="form-group">
     <label>Set</label>
@@ -139,12 +139,19 @@ textarea { min-height: 90px; resize: vertical; }
   </div>
   <div class="form-group">
     <label>Status</label>
-    <select id="status" style="padding-right:28px;">
+    <select id="status" onchange="toggleAskingPrice()" style="padding-right:28px;">
       <option value="Owned">Owned</option>
       <option value="For Sale">For Sale</option>
       <option value="Sold">Sold</option>
       <option value="Wanted">Wanted</option>
     </select>
+  </div>
+  <div class="form-group" id="askingPriceGroup" style="display:none;">
+    <label>Asking price</label>
+    <div style="display:flex; align-items:center; background:#2c2c2e; border-radius:12px; border:1px solid var(--border);">
+      <span style="padding-left:12px; color:#888;">$</span>
+      <input type="text" id="askingPrice" placeholder="" style="border:none; background:transparent; flex:1; padding:12px 12px 12px 4px;">
+    </div>
   </div>
   <div class="form-group">
     <label>Tags</label>
@@ -213,7 +220,7 @@ textarea { min-height: 90px; resize: vertical; }
 </div>
 
 <div id="listView" class="container" style="display:none;">
-  <div id="totalsBar" style="background:#1e1e1e; border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:12px; font-size:0.9rem; display:flex; flex-wrap:wrap; gap:12px;"></div>
+  <div id="totalsBar" style="background:#1e1e1e; border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:0.9rem; display:flex; flex-wrap:nowrap; gap:12px; white-space:nowrap; overflow-x:auto;"></div>
   <div style="display:flex; gap:6px; margin-bottom:8px;">
     <div class="search-box" style="position:relative; flex:1;">
       <input type="text" id="searchInput" placeholder="Search..." oninput="renderList(); toggleSearchClear();" onkeydown="if(event.key==='Enter'){this.blur();}" style="padding-right:28px;">
@@ -239,8 +246,10 @@ textarea { min-height: 90px; resize: vertical; }
     </select>
     <select id="filterGraded" onchange="renderList()" oninput="renderList()" onblur="renderList()" style="flex:1; min-width:70px; padding:6px 4px; font-size:0.75rem;">
       <option value="">Graded</option>
-      <option value="Yes">Graded: Yes</option>
-      <option value="No">Graded: No</option>
+      <option value="Yes">Yes</option>
+      <option value="No">No</option>
+      <option value="Not Grading">Not Grading</option>
+      <option value="To Grade">To Grade</option>
     </select>
     <div style="position:relative; flex:1; min-width:90px;">
       <input type="text" id="productTypeSearch" placeholder="Product type..." oninput="filterProductTypeSuggestions()" onkeydown="if(event.key==='Enter'){this.blur();}" style="padding:6px 4px; font-size:0.75rem; width:100%;">
@@ -249,6 +258,7 @@ textarea { min-height: 90px; resize: vertical; }
     <select id="groupBy" onchange="renderList()" oninput="renderList()" onblur="renderList()" style="flex:1; min-width:80px; padding:6px 4px; font-size:0.75rem;">
       <option value="">No Group</option>
       <option value="pokeType">Group by Pokémon</option>
+      <option value="productType">Group by Product Type</option>
       <option value="evolution">Group by Evolution</option>
       <option value="set">Group by Set</option>
       <option value="favorite">Group by Favorites</option>
@@ -526,6 +536,12 @@ function getUniqueValues(field) {
   return [...new Set(vals)];
 }
 
+function refreshProductTypeList() {
+  const list = document.getElementById('productTypeList');
+  if (!list) return;
+  const types = [...new Set(items.map(i => (i.productType || '').trim()).filter(Boolean))];
+  list.innerHTML = types.map(t => `<option value="${t.replace(/"/g, '"')}">`).join('');
+}
 function showFieldSuggestions(field, query) {
   const box = document.getElementById('suggestions-' + field);
   if (!box) return;
@@ -618,6 +634,7 @@ function save() {
   items.forEach(i => { persistPhotos(i).catch(() => {}); });
   updateCount();
   renderList();
+  refreshProductTypeList();
   return storageOk;
 }
 
@@ -662,6 +679,10 @@ function toggleGrade() {
   if (!showOut) document.getElementById('outForGrading').value = '';
 }
 
+function toggleAskingPrice() {
+  const status = document.getElementById('status').value;
+  document.getElementById('askingPriceGroup').style.display = status === 'For Sale' ? 'block' : 'none';
+}
 function toggleSoldDate() {
   const sold = document.getElementById('priceSold').value.trim();
   const group = document.getElementById('soldDateGroup');
@@ -709,7 +730,7 @@ function clearForm() {
   photoRemoved = { front: false, back: false };
   formTags = [];
   renderFormTags();
-  ['productType','set','year','pokeType','pricePaid','priceSold','grade','description','location','soldDate','tags'].forEach(id => document.getElementById(id).value = '');
+  ['productType','set','year','pokeType','pricePaid','priceSold','askingPrice','grade','description','location','soldDate','tags'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('status').value = 'Owned';
   document.getElementById('graded').value = '';
   document.getElementById('condition').value = '';
@@ -748,6 +769,7 @@ function saveItem() {
     outForGrading: document.getElementById('outForGrading').value,
     favorite: document.getElementById('favorite').checked,
     status: document.getElementById('status').value,
+    askingPrice: document.getElementById('askingPrice').value.trim(),
     tags: formTags.join(', '),
     description: document.getElementById('description').value.trim(),
     date: todayISO()
@@ -835,6 +857,8 @@ function startEdit(id) {
   document.getElementById('grade').value = item.grade || '';
   document.getElementById('outForGrading').value = item.outForGrading || '';
   document.getElementById('status').value = item.status || 'Owned';
+  document.getElementById('askingPrice').value = item.askingPrice || '';
+  toggleAskingPrice();
   formTags = (item.tags || '').split(',').map(t => t.trim()).filter(Boolean);
   renderFormTags();
   document.getElementById('tags').value = '';
@@ -914,13 +938,11 @@ function renderList() {
   const totalItems = filtered.length;
   const totalPaid = filtered.reduce((sum, i) => sum + (parseFloat(i.pricePaid) || 0), 0);
   const totalSold = filtered.reduce((sum, i) => sum + (parseFloat(i.priceSold) || 0), 0);
-  const totalProfit = totalSold - totalPaid;
   const outForGrading = filtered.filter(i => i.outForGrading === 'Yes').length;
   totalsBar.innerHTML = `
     <span><strong>Items:</strong> ${totalItems}</span>
     <span><strong>Paid:</strong> $${totalPaid.toFixed(2)}</span>
     <span><strong>Sold:</strong> $${totalSold.toFixed(2)}</span>
-    <span><strong>Profit:</strong> $${totalProfit.toFixed(2)}</span>
     ${outForGrading ? `<span><strong>Out for grading:</strong> ${outForGrading}</span>` : ''}
   `;
 
@@ -1368,6 +1390,7 @@ function importExcel(input) {
         soldDate: excelDateToISO(row['Sold date']),
         condition: String(row['Condition'] || '').trim(),
         status: String(row['Status'] || '').trim(),
+        askingPrice: String(row['Asking Price'] || row['Asking price'] || '').trim(),
         tags: String(row['Tags'] || '').trim(),
         graded: String(row['Graded'] || '').trim(),
         grade: String(row['Grade'] || '').trim(),
@@ -1505,8 +1528,10 @@ document.querySelectorAll('#addView input, #addView select, #addView textarea').
 
 // Initialize
 updateCount();
+refreshProductTypeList();
 toggleSoldDate();
 toggleGrade();
+toggleAskingPrice();
 const dm = document.getElementById('displayMode');
 if (dm) dm.value = displayMode;
 
