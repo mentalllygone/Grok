@@ -103,7 +103,7 @@ textarea { min-height: 90px; resize: vertical; }
   </div>
   <div class="form-group">
     <label>Year released</label>
-    <input type="text" id="year" placeholder="e.g. 2021" oninput="showFieldSuggestions('year', this.value)" onfocus="showFieldSuggestions('year', this.value)" autocomplete="off">
+    <input type="text" id="year" placeholder="e.g. 2021" oninput="showFieldSuggestions('year', this.value)" onfocus="showFieldSuggestions('year', this.value)" onblur="setTimeout(() => { const b = document.getElementById('suggestions-year'); if (b) b.style.display = 'none'; }, 150)" autocomplete="off">
     <div id="suggestions-year" class="suggestions"></div>
   </div>
   <div class="form-group">
@@ -293,6 +293,7 @@ textarea { min-height: 90px; resize: vertical; }
     <p style="margin:0 0 6px; font-size:0.9rem; line-height:1.4;"><strong>How to set up</strong></p>
     <p style="margin:0 0 6px; font-size:0.85rem; line-height:1.4;">Open this link: <strong>mentalllygone.github.io/Grok/pokemon-tracker</strong></p>
     <p style="margin:0 0 6px; font-size:0.85rem; line-height:1.4;"><strong>iPhone:</strong> Open in Safari → Share → Add to Home Screen.</p>
+    <p style="margin:0 0 6px; font-size:0.85rem; line-height:1.4;"><strong>Offline:</strong> After the first load (or after adding to the home screen), the app works without internet. Your data stays on the device.</p>
     <p style="margin:0 0 6px; font-size:0.85rem; line-height:1.4;"><strong>Android:</strong> Open in Chrome → three-dot menu → Add to Home screen or Install app.</p>
     <p style="margin:0 0 10px; font-size:0.85rem; line-height:1.4;">This makes it open like an app. You can also use it as a regular website, but data is less reliable that way. Always Export a backup.</p>
     <p style="margin:0 0 10px; font-size:0.9rem; line-height:1.4;">This is a simple tool for casually tracking Pokémon items that are not in the big name apps. It is basically an Excel sheet that is easier to fill out on your phone.</p>
@@ -577,7 +578,7 @@ function selectFieldValue(field, value) {
 }
 
 document.addEventListener('click', (e) => {
-  if (!e.target.closest('.form-group')) {
+  if (!e.target.closest('.suggestions') && !e.target.closest('input, select, textarea')) {
     document.querySelectorAll('.suggestions').forEach(el => el.style.display = 'none');
   }
 });
@@ -664,7 +665,10 @@ function showTab(tab) {
   document.getElementById('listView').style.display = tab === 'list' ? 'block' : 'none';
   document.getElementById('tabAdd').classList.toggle('active', tab === 'add');
   document.getElementById('tabList').classList.toggle('active', tab === 'list');
-  if (tab === 'list') renderList();
+  if (tab === 'list') {
+    renderList();
+    setTimeout(() => window.scrollTo({ top: 0, behavior: 'instant' }), 10);
+  }
   if (tab === 'add' && !editingId) clearForm();
 }
 
@@ -1541,6 +1545,11 @@ refreshProductTypeFilter();
 toggleSoldDate();
 toggleGrade();
 toggleAskingPrice();
+
+// Offline support
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
 const dm = document.getElementById('displayMode');
 if (dm) dm.value = displayMode;
 
