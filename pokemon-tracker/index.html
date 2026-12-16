@@ -93,8 +93,8 @@ textarea { min-height: 90px; resize: vertical; }
   <div id="editBanner">Editing existing entry</div>
   <div class="form-group">
     <label>Product type</label>
-    <input type="text" id="productType" list="productTypeList" placeholder="e.g. Figure, Plush, Apparel, Game..." autocomplete="off">
-    <datalist id="productTypeList"></datalist>
+    <input type="text" id="productType" placeholder="e.g. Figure, Plush, Apparel, Game..." oninput="showFieldSuggestions('productType', this.value)" onfocus="showFieldSuggestions('productType', this.value)" onblur="setTimeout(() => { const b = document.getElementById('suggestions-productType'); if (b) b.style.display = 'none'; }, 150)" autocomplete="off">
+    <div id="suggestions-productType" class="suggestions"></div>
   </div>
   <div class="form-group">
     <label>Set</label>
@@ -1281,12 +1281,15 @@ function clearAll() {
   // On collection page: clear filters and search
   document.getElementById('searchInput').value = '';
   document.getElementById('searchClear').style.display = 'none';
+  const tagInput = document.getElementById('tagSearchInput');
+  if (tagInput) tagInput.value = '';
+  const tagClear = document.getElementById('tagSearchClear');
+  if (tagClear) tagClear.style.display = 'none';
   document.getElementById('filterCondition').value = '';
   selectedTags = [];
   renderSelectedTags();
   document.getElementById('filterGraded').value = '';
   document.getElementById('productTypeSearch').value = '';
-  document.getElementById('productTypeSuggestions').style.display = 'none';
   document.getElementById('groupBy').value = '';
   document.getElementById('sortBy').value = 'date-desc';
   renderList();
